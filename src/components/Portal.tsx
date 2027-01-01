@@ -791,7 +791,7 @@ export const Portal: React.FC<PortalProps> = ({
           <button type="button" aria-label="Vault" title="Vault" onClick={() => toggleOwnerModule('owner-master-vault')}><i className="fa-solid fa-folder-closed" aria-hidden="true"></i></button>
           <button type="button" aria-label="Store" title="Store" onClick={onEnterStore}><i className="fa-solid fa-store" aria-hidden="true"></i></button>
           <button type="button" aria-label="System" title="System" onClick={() => toggleOwnerModule('owner-master-system')}><i className="fa-solid fa-gear" aria-hidden="true"></i></button>
-        </nav>
+        </nav>}
         {menuOpen && <><button type="button" className="lobby-menu-backdrop" aria-label="Close site navigation" onClick={() => setMenuOpen(false)} /><nav className="lobby-menu-drawer" aria-label="Site and Owner navigation">
           {ownerSessionUntil > Date.now() && <div className="owner-environment-switcher owner-drawer-environment-switcher" role="group" aria-label="Owner environment preview">
             <button type="button" className={view === 'owner-preview' ? 'is-active' : ''} aria-pressed={view === 'owner-preview'} onClick={() => { setView('owner-preview'); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Owner</button>
