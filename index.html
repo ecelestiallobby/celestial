@@ -1,63 +1,19 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#080b17">
-  <title>Celestial Lobby</title>
-  <meta name="description" content="Celestial Lobby — A private client portal and celestial realm store ecosystem." />
-  <meta property="og:title" content="Celestial Lobby" />
-  <meta property="og:description" content="Celestial Lobby — A private client portal and celestial realm store ecosystem." />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Cinzel:wght@500;700;800;900&family=Orbitron:wght@600;700;800&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-  <style>
-    html,body{margin:0;min-height:100%;background:#080b17;color:#f2e9d3;font-family:Inter,Arial,sans-serif}
-    .boot-fallback{box-sizing:border-box;min-height:100vh;padding:28px 18px 36px;background:radial-gradient(ellipse at 50% 0%,rgba(117,78,207,.25),transparent 58%),linear-gradient(160deg,#080b17,#0b1020 60%,#080a14)}
-    .boot-inner{max-width:760px;margin:0 auto}
-    .boot-brand{font-size:12px;font-weight:900;letter-spacing:.18em;color:#ead29a}
-    .boot-sub{font-size:10px;letter-spacing:.12em;color:#a99cbe;margin-top:5px}
-    .boot-title{font-size:clamp(28px,7vw,42px);line-height:1.12;margin:46px 0 10px;color:#f2e9d3}
-    .boot-copy{font-size:14px;line-height:1.7;color:#bbb5c9}
-    .boot-card{margin-top:14px;padding:18px;border:1px solid rgba(169,143,220,.25);border-radius:14px;background:rgba(35,30,62,.8)}
-    .boot-card strong{display:block;color:#f1dfb5;font-size:15px}
-    .boot-card p{margin:8px 0 0;color:#b9b1c8;font-size:12px;line-height:1.6}
-    .boot-note{margin-top:22px;padding:13px;border-left:2px solid #c4a25f;background:rgba(207,172,101,.07);font-size:12px;line-height:1.6;color:#c5bbce}
-    .boot-status{margin-top:24px;font-size:11px;color:#a99cbe;line-height:1.6}
-  </style>
-</head>
-<body>
-  <div id="root">
-    <main class="boot-fallback">
-      <div class="boot-inner">
-        <div class="boot-brand">✦ CELESTIAL LOBBY</div>
-        <div class="boot-sub">PRIVATE CLIENT PORTAL</div>
-        <h1 class="boot-title">ACCESS GATE</h1>
-        <p class="boot-copy">Enter your Access ID and Access Code to continue to your assigned environment. Guest access is available through JOIN US / SIGN UP.</p>
-        <section class="boot-card"><strong>Access ID + Access Code</strong><p>Both credentials are checked together before an environment is opened.</p></section>
-        <div class="boot-note"><strong>Access Gate</strong><br>Interactive access is loading. If this message remains visible, the browser has not loaded the app scripts.</div>
-        <p class="boot-status">CELESTIAL LOBBY · DEMO PREVIEW · Browser-local demo data only. Not secure for real customer information.</p>
-      </div>
-    </main>
-  </div>
-  <noscript><p style="padding:20px;color:#fff;background:#080b17">JavaScript is disabled. The lobby preview above is readable, but interactive features need JavaScript enabled.</p></noscript>
-  <script>
-    (function () {
-      try {
-        var savedPath = sessionStorage.getItem('cl-gh-pages-redirect');
-        if (!savedPath) return;
-        sessionStorage.removeItem('cl-gh-pages-redirect');
-        var savedUrl = new URL(savedPath, window.location.origin);
-        if (savedUrl.origin === window.location.origin && savedUrl.pathname.startsWith('/celestial/')) {
-          window.history.replaceState(null, '', savedUrl.pathname + savedUrl.search + savedUrl.hash);
-        }
-      } catch (error) {
-        console.warn('Could not restore the requested CELESTIAL LOBBY route.', error);
-      }
-    })();
-  </script>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script type="module" src="/src/main.tsx"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#080808" />
+    <meta name="description" content="CELESTIAL LOBBY — a creative universe for discovery, experiences, and PRIMA haute parfumerie." />
+    <meta property="og:title" content="CELESTIAL LOBBY" />
+    <meta property="og:description" content="A world beyond the ordinary. Discover CELESTIAL LOBBY and PRIMA." />
+    <title>CELESTIAL LOBBY | A World Beyond the Ordinary</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

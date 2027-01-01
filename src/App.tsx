@@ -1,251 +1,81 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Portal } from './components/Portal';
-import { Store } from './components/Store';
-import { CelestialState } from './types';
-import { isStorePath, pathForPortalView, portalViewForPath } from './routes';
-import type { PortalRouteView } from './routes';
+import React, { useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleHelp, FileText, Home, LayoutDashboard, LockKeyhole, Mail, MapPin, Menu, Minus, Package, Plus, Search, ShieldCheck, ShoppingBag, Sparkles, Truck, X } from 'lucide-react';
 
-const STORAGE_KEY = 'CELESTIAL_LOBBY_STATE_v1';
-const OWNER_SESSION_KEY = 'CL_OWNER_BROWSER_SESSION_V1';
-const OWNER_NOTEPAD_KEY = 'CL_OWNER_NOTEPAD_V1';
-const OWNER_FEEDBACK_KEY = 'CL_OWNER_FEEDBACK_V1';
+type Product = { id: string; name: string; house: string; category: string; color: string; note: string; };
+type Page = 'home' | 'discover' | 'shop' | 'cart' | 'checkout' | 'order' | 'help' | 'admin';
+const products: Product[] = [
+  { id: 'PR-DIO-SE-055', name: 'Sauvage Elixir', house: 'Dior', category: 'Aromatic · Spicy', color: '#b38a4d', note: 'A bold, warm aromatic profile with spice, lavender and woods.' },
+  { id: 'PR-DIO-MD-055', name: 'Miss Dior', house: 'Dior', category: 'Floral · Chypre', color: '#c98e9b', note: 'A graceful floral composition with a soft, elegant finish.' },
+  { id: 'PR-PDM-VA-055', name: 'Valaya', house: 'Parfums de Marly', category: 'Floral · Musk', color: '#d8c4b1', note: 'Airy florals and clean musk with a luminous character.' },
+  { id: 'PR-LAC-TP-055', name: 'Touch of Pink', house: 'Lacoste', category: 'Fruity · Floral', color: '#d8759d', note: 'Bright fruit and delicate florals with a playful, fresh feel.' },
+  { id: 'PR-CK-ONE-055', name: 'CK One', house: 'Calvin Klein', category: 'Citrus · Fresh', color: '#a9c5c5', note: 'A crisp, clean citrus profile designed for everyday wear.' },
+];
+const money = (n: number) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 2 }).format(n);
+const policyNames = ['Terms & Conditions', 'Privacy Policy', 'Cancellation & Refund Policy', 'Shipping & Delivery Policy'];
 
-function canAccessStore(): boolean {
-  try {
-    const rawSession = sessionStorage.getItem('CL_GATEWAY_SESSION_V1');
-    const session = rawSession ? JSON.parse(rawSession) as { role?: string } : null;
-    if (session?.role === 'client' || session?.role === 'owner') return true;
-    const ownerExpiresAt = Number(localStorage.getItem(OWNER_SESSION_KEY) || 0);
-    if (ownerExpiresAt > Date.now()) return true;
-    const onboarding = JSON.parse(localStorage.getItem('CL_GUEST_ONBOARDING_V1') || 'null') as { status?: string; termsAccepted?: boolean } | null;
-    return onboarding?.status === 'completed' && onboarding.termsAccepted === true;
-  } catch {
-    return false;
-  }
+function Bottle({ color, small = false }: { color: string; small?: boolean }) {
+  return <div className={small ? 'bottle bottle-small' : 'bottle'} style={{ '--bottle-tone': color } as React.CSSProperties}>
+    <div className="bottle-cap" /><div className="bottle-neck" /><div className="bottle-glass"><span className="bottle-mark">P</span><b>PRIMA</b><i>EAU DE PARFUM</i><em>55 ML</em></div>
+  </div>;
 }
+function Brand() { return <span className="brand-lockup"><span className="brand-symbol"><i /><i /><i /><b>✦</b></span><span><strong>CELESTIAL LOBBY</strong><small>FANTASY · EUPHORIA · PLEASURE</small></span></span>; }
 
-const DEFAULT_STATE: CelestialState = {
-  currentStep: 1,
-  cart: {},
-  addons: {
-    lubricant: 0,
-    accessory: 0
-  },
-  specialHandling: 'standard',
-  promoCode: '',
-  discount: 0,
-  deliveryDetails: { name: '', phone: '', address: '', method: 'Standard Rider Delivery' },
-  activeOrder: {
-    orderId: '',
-    startTime: null,
-    paymentSender: '',
-    paymentScreenshot: null,
-    status: 'submitted'
-  }
-};
-
-function getInitialPortalView(): PortalRouteView {
-  const requestedView = portalViewForPath(window.location.pathname) ?? 'landing';
-  if (requestedView === 'onboarding' || requestedView === 'onboarding-terms') {
-    let activeSession = false;
-    try { activeSession = sessionStorage.getItem('CL_ONBOARDING_ACTIVE_SESSION') === '1'; } catch { /* storage unavailable */ }
-    if (!activeSession) {
-      window.history.replaceState({ celestialRoute: true }, '', pathForPortalView('guest'));
-      return 'guest';
-    }
-  }
-  return requestedView;
-}
-
-export const App: React.FC = () => {
-  const [mode, setMode] = useState<'portal' | 'store'>(() => {
-    if (!isStorePath(window.location.pathname)) return 'portal';
-    if (canAccessStore()) return 'store';
-    window.history.replaceState({ celestialRoute: true }, '', pathForPortalView('landing'));
-    return 'portal';
-  });
-  const [portalStartView, setPortalStartView] = useState<PortalRouteView>(getInitialPortalView);
-  const [portalInstanceKey, setPortalInstanceKey] = useState(0);
-
-  useEffect(() => {
-    const syncAppRoute = () => {
-      let onboardingSessionActive = false;
-      try { onboardingSessionActive = sessionStorage.getItem('CL_ONBOARDING_ACTIVE_SESSION') === '1'; } catch { /* storage unavailable */ }
-      // Let the onboarding-specific Back guard show its confirmation before the app router can unmount it.
-      if (onboardingSessionActive) return;
-
-      if (isStorePath(window.location.pathname)) {
-        if (canAccessStore()) {
-          setMode('store');
-        } else {
-          window.history.replaceState({ celestialRoute: true }, '', pathForPortalView('landing'));
-          setMode('portal');
-          setPortalStartView('landing');
-          setPortalInstanceKey(key => key + 1);
-        }
-        return;
-      }
-      const requestedView = portalViewForPath(window.location.pathname);
-      if (requestedView === 'onboarding' || requestedView === 'onboarding-terms') {
-        window.history.replaceState({ celestialRoute: true }, '', pathForPortalView('guest'));
-        setMode('portal');
-        setPortalStartView('guest');
-      } else {
-        setMode('portal');
-        setPortalStartView(requestedView ?? 'landing');
-      }
-      setPortalInstanceKey(key => key + 1);
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    };
-    window.addEventListener('popstate', syncAppRoute);
-    return () => window.removeEventListener('popstate', syncAppRoute);
-  }, []);
-  const [ownerActive, setOwnerActive] = useState(() => { try { return Number(localStorage.getItem(OWNER_SESSION_KEY) || 0) > Date.now(); } catch { return false; } });
-  const [ownerPanel, setOwnerPanel] = useState<'none' | 'notepad' | 'tools'>('none');
-  const [ownerMenuOpen, setOwnerMenuOpen] = useState(false);
-  const [ownerNotes, setOwnerNotes] = useState(() => { try { const saved = localStorage.getItem(OWNER_NOTEPAD_KEY); return saved && saved.trim() ? saved : "CELESTIAL LOBBY — OWNER TESTING REFERENCE\n\nOWNER OVERRIDE PASSWORD\nAVISALA ESHMA\n\nHOW TO OPEN OWNER ACCESS\n1. Return to the public landing page.\n2. Tap the CELESTIAL LOBBY emblem five times.\n3. Enter the Owner Override password above.\n4. Owner access is a browser-local demo session lasting up to 24 hours.\n\nOWNER OVERRIDE CONTROLS\n• Return to Owner Preview — reopen the owner preview.\n• Exit to Guest Environment — leave the owner preview.\n• Reset Onboarding & Open Guest Environment — clear the local guest onboarding record and active onboarding session only.\n\nACCESS CREDENTIAL STATUS\n• Regular Client Access ID: NOT ISSUED / NOT ACTIVE.\n• Regular Client APG Code: NOT ISSUED / NOT ACTIVE.\n• Price Access Code, Class ID, and E2E Code: not configured as working credentials in the current repository version. Do not treat the Owner password as any of these codes.\n• Public promo codes have been disabled; special benefits require account-based eligibility.\n\nIMPORTANT\nThis is a GitHub Pages browser demo. Owner access is not secure authentication; the password is visible in public website code and can be bypassed by a technically capable visitor. Do not use real customer, payment, or confidential information. Notes are stored in this browser only."; } catch { return "CELESTIAL LOBBY — OWNER TESTING REFERENCE\n\nOWNER OVERRIDE PASSWORD\nAVISALA ESHMA\n\nHOW TO OPEN OWNER ACCESS\n1. Return to the public landing page.\n2. Tap the CELESTIAL LOBBY emblem five times.\n3. Enter the Owner Override password above.\n4. Owner access is a browser-local demo session lasting up to 24 hours.\n\nOWNER OVERRIDE CONTROLS\n• Return to Owner Preview — reopen the owner preview.\n• Exit to Guest Environment — leave the owner preview.\n• Reset Onboarding & Open Guest Environment — clear the local guest onboarding record and active onboarding session only.\n\nACCESS CREDENTIAL STATUS\n• Regular Client Access ID: NOT ISSUED / NOT ACTIVE.\n• Regular Client APG Code: NOT ISSUED / NOT ACTIVE.\n• Price Access Code, Class ID, and E2E Code: not configured as working credentials in the current repository version. Do not treat the Owner password as any of these codes.\n• Promo demo codes currently accepted by Store: ORBIT10 and CELESTIAL.\n\nIMPORTANT\nThis is a GitHub Pages browser demo. Owner access is not secure authentication; the password is visible in public website code and can be bypassed by a technically capable visitor. Do not use real customer, payment, or confidential information. Notes are stored in this browser only."; } });
-  const [feedbackPage, setFeedbackPage] = useState(''); const [feedbackElement, setFeedbackElement] = useState(''); const [feedbackIssue, setFeedbackIssue] = useState(''); const [feedbackChange, setFeedbackChange] = useState('');
-  const [feedbackItems, setFeedbackItems] = useState<Array<{id:string;date:string;page:string;element:string;issue:string;change:string}>>(() => { try { return JSON.parse(localStorage.getItem(OWNER_FEEDBACK_KEY) || '[]'); } catch { return []; } });
-  const [referenceImageName, setReferenceImageName] = useState(''); const [referenceImageUrl, setReferenceImageUrl] = useState(''); const imageInputRef = useRef<HTMLInputElement>(null);
-
-  const [state, setState] = useState<CelestialState>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<CelestialState>;
-        const oldSeededDemo = parsed.activeOrder?.orderId === '#CL20261104-001';
-        return {
-          ...DEFAULT_STATE,
-          ...parsed,
-          ...(oldSeededDemo ? { cart: {}, deliveryDetails: DEFAULT_STATE.deliveryDetails, activeOrder: DEFAULT_STATE.activeOrder } : {}),
-          promoCode: '',
-          discount: 0
-        };
-      }
-    } catch (e) {
-      console.error('Failed to load state from localStorage', e);
-    }
-    return DEFAULT_STATE;
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-      console.error('Failed to save state to localStorage', e);
-    }
-  }, [state]);
-
-  useEffect(() => { try { localStorage.setItem(OWNER_NOTEPAD_KEY, ownerNotes); } catch { /* best effort */ } }, [ownerNotes]);
-  useEffect(() => { try { localStorage.setItem(OWNER_FEEDBACK_KEY, JSON.stringify(feedbackItems)); } catch { /* best effort */ } }, [feedbackItems]);
-  useEffect(() => { if (!ownerActive) return; const expiresAt = Number(localStorage.getItem(OWNER_SESSION_KEY) || 0); const delay = expiresAt - Date.now(); if (delay <= 0) { setOwnerActive(false); return; } const timer = window.setTimeout(() => { localStorage.removeItem(OWNER_SESSION_KEY); setOwnerActive(false); setOwnerPanel('none'); }, delay); return () => window.clearTimeout(timer); }, [ownerActive]);
-  useEffect(() => () => { if (referenceImageUrl) URL.revokeObjectURL(referenceImageUrl); }, [referenceImageUrl]);
-
-  const handleReset = () => {
-    // Reset only the in-progress Store journey. Keep the customer's current route,
-    // access/session state, onboarding record, and Owner preview session untouched.
-    setState({
-      ...DEFAULT_STATE,
-      currentStep: 1,
-      cart: {},
-      addons: { lubricant: 0, accessory: 0 },
-      promoCode: '',
-      discount: 0,
-      deliveryDetails: {
-        name: '',
-        phone: '',
-        address: '',
-        method: 'Standard Rider Delivery'
-      },
-      activeOrder: {
-        orderId: '',
-        startTime: null,
-        paymentSender: '',
-        paymentScreenshot: null,
-        status: 'submitted'
-      }
-    });
+export default function App() {
+  const [page, setPage] = useState<Page>('home');
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selectedPolicy, setSelectedPolicy] = useState('Terms & Conditions');
+  const [accepted, setAccepted] = useState(false);
+  const [payment, setPayment] = useState('GCash');
+  const [customer, setCustomer] = useState({ name: '', email: '', phone: '', address: '' });
+  const [orderId, setOrderId] = useState('');
+  const [notice, setNotice] = useState('');
+  const [voucher, setVoucher] = useState('');
+  const [voucherApplied, setVoucherApplied] = useState(false);
+  const [orderLookup, setOrderLookup] = useState('');
+  const count = Object.values(cart).reduce((a, b) => a + b, 0);
+  const subtotal = products.reduce((sum, p) => sum + (cart[p.id] || 0) * 450, 0);
+  const discount = voucherApplied && voucher.trim().toUpperCase() === 'WELCOME10' ? subtotal * .1 : 0;
+  const total = subtotal - discount;
+  const filtered = products.filter(p => (p.name + ' ' + p.house + ' ' + p.category).toLowerCase().includes(query.toLowerCase()));
+  const setQty = (id: string, qty: number) => setCart(old => ({ ...old, [id]: Math.max(0, qty) }));
+  const add = (id: string) => { setQty(id, (cart[id] || 0) + 1); setNotice('Added to your shopping bag.'); window.setTimeout(() => setNotice(''), 1800); };
+  const nav = (next: Page) => { setPage(next); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const submitOrder = () => {
+    if (!customer.name.trim() || !customer.email.trim() || !customer.phone.trim() || !customer.address.trim() || !accepted || count === 0) return;
+    setOrderId('CL-' + new Date().getFullYear() + '-' + Math.random().toString(36).slice(2, 8).toUpperCase());
+    nav('order');
   };
+  const pageTitle = useMemo(() => ({ home: 'A world beyond the ordinary.', discover: 'The Lobby, reimagined.', shop: 'The PRIMA collection.', cart: 'Your selection.', checkout: 'A considered purchase.', order: 'Order overview.', help: 'Clarity at every step.', admin: 'Owner workspace.' }[page]), [page]);
 
-  return (
-    <div className="min-h-screen text-slate-100 bg-[#05040a]">
-      {mode === 'portal' ? (
-        <Portal
-          key={portalInstanceKey}
-          initialView={portalStartView}
-          activeOrder={state.activeOrder}
-          deliveryDetails={state.deliveryDetails}
-          onUpdateStatus={(newStatus) => {
-            setState(prev => ({
-              ...prev,
-              activeOrder: {
-                ...prev.activeOrder,
-                status: newStatus
-              }
-            }));
-          }}
-          onOwnerSessionChange={setOwnerActive}
-          onOpenOwnerNotepad={() => setOwnerPanel('notepad')}
-          onOpenOwnerTools={() => setOwnerPanel('tools')}
-          onEnterStore={() => {
-            if (!canAccessStore()) {
-              window.history.replaceState({ celestialRoute: true }, '', pathForPortalView('landing'));
-              setPortalStartView('landing');
-              setMode('portal');
-              setPortalInstanceKey(key => key + 1);
-              return;
-            }
-            window.history.pushState({ celestialRoute: true }, '', '/celestial/store');
-            setMode('store');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-        />
-      ) : (
-        <Store
-          state={state}
-          setState={setState}
-          onPurchaseWindowExpired={() => {
-            window.history.pushState({ celestialRoute: true }, '', pathForPortalView('guest'));
-            setPortalStartView('guest');
-            setMode('portal');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onReturnToLobby={() => {
-            window.history.pushState({ celestialRoute: true }, '', pathForPortalView('landing'));
-            setPortalStartView('landing');
-            setMode('portal');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onOpenPortalPage={(page) => {
-            window.history.pushState({ celestialRoute: true }, '', pathForPortalView(page));
-            setPortalStartView(page);
-            setMode('portal');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onReset={handleReset}
-        />
-      )}
+  const Header = () => <header className="site-header"><button className="mobile-menu-button" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Toggle navigation">{mobileMenu ? <X /> : <Menu />}</button><button className="brand-button" onClick={() => nav('home')}><Brand /></button><nav className={mobileMenu ? 'main-nav nav-open' : 'main-nav'}>
+    <button className={page === 'home' ? 'active' : ''} onClick={() => nav('home')}>Home</button><button className={page === 'discover' ? 'active' : ''} onClick={() => nav('discover')}>Discover</button><button className={page === 'shop' ? 'active' : ''} onClick={() => nav('shop')}>PRIMA</button><button className={page === 'help' ? 'active' : ''} onClick={() => nav('help')}>Help</button>
+  </nav><button className="bag-button" onClick={() => nav('cart')} aria-label="Shopping bag"><ShoppingBag size={18}/><span>Bag</span>{count > 0 && <b>{count}</b>}</button></header>;
 
-      {ownerActive && <>
-        {ownerPanel==='notepad' && <section className="fixed bottom-24 left-3 z-[200] w-[min(23rem,calc(100vw-1.5rem))] max-h-[72vh] overflow-y-auto rounded-2xl border border-purple-300/40 bg-slate-950/95 p-4 text-slate-100 shadow-2xl">
-          <div className="flex justify-between"><strong className="text-amber-300 text-xs">OWNER NOTEPAD &amp; FEEDBACK</strong><button onClick={()=>setOwnerPanel('none')}>×</button></div>
-          <label className="mt-2 block text-xs">Working notes</label><textarea rows={4} className="mt-1 w-full rounded-lg bg-slate-900 border border-purple-400/30 p-2 text-sm" value={ownerNotes} onChange={e=>setOwnerNotes(e.target.value)} placeholder="Development notes and reminders..." />
-          <p className="text-[10px] text-purple-200/70">Saved in this browser only. Never enter passwords or sensitive customer data.</p>
-          <div className="my-3 border-t border-purple-500/30"/><strong className="text-amber-300 text-xs">PAGE FEEDBACK</strong>
-          <label className="mt-2 block text-xs">Page or route</label><input className="w-full rounded bg-slate-900 border border-purple-400/30 p-2 text-xs" value={feedbackPage} onChange={e=>setFeedbackPage(e.target.value)} placeholder="e.g. Guest Environment"/>
-          <label className="mt-2 block text-xs">Affected element</label><input className="w-full rounded bg-slate-900 border border-purple-400/30 p-2 text-xs" value={feedbackElement} onChange={e=>setFeedbackElement(e.target.value)} placeholder="e.g. Notepad button"/>
-          <label className="mt-2 block text-xs">What is wrong?</label><textarea rows={2} className="w-full rounded bg-slate-900 border border-purple-400/30 p-2 text-xs" value={feedbackIssue} onChange={e=>setFeedbackIssue(e.target.value)} />
-          <label className="mt-2 block text-xs">What should change?</label><textarea rows={2} className="w-full rounded bg-slate-900 border border-purple-400/30 p-2 text-xs" value={feedbackChange} onChange={e=>setFeedbackChange(e.target.value)} />
-          <div className="mt-2 rounded border border-dashed border-purple-400/30 p-2"><input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e=>{const f=e.target.files?.[0];if(!f)return;if(referenceImageUrl)URL.revokeObjectURL(referenceImageUrl);setReferenceImageName(f.name);setReferenceImageUrl(URL.createObjectURL(f));}}/><button className="text-xs text-amber-200 underline" onClick={()=>imageInputRef.current?.click()}>Choose temporary screenshot</button>{referenceImageName&&<><p className="text-[10px] mt-1">{referenceImageName} · not saved</p><img src={referenceImageUrl} alt="Temporary screenshot" className="mt-1 max-h-28 rounded object-contain"/><button className="text-[10px] text-red-300 underline" onClick={()=>{URL.revokeObjectURL(referenceImageUrl);setReferenceImageUrl('');setReferenceImageName('');if(imageInputRef.current)imageInputRef.current.value='';}}>Discard image</button></>}<p className="text-[10px] text-purple-200/70">Image preview is temporary; only your written description is saved.</p></div>
-          <button disabled={!feedbackPage.trim()||!feedbackIssue.trim()} className="primary-action mt-3 w-full disabled:opacity-40" onClick={()=>{const item={id:String(Date.now()),date:new Date().toISOString(),page:feedbackPage.trim(),element:feedbackElement.trim(),issue:feedbackIssue.trim(),change:feedbackChange.trim()};setFeedbackItems(v=>[item,...v]);setFeedbackPage('');setFeedbackElement('');setFeedbackIssue('');setFeedbackChange('');if(referenceImageUrl)URL.revokeObjectURL(referenceImageUrl);setReferenceImageUrl('');setReferenceImageName('');if(imageInputRef.current)imageInputRef.current.value='';}}>Save text feedback</button>
-          <div className="mt-3 flex justify-between text-xs"><span>Saved feedback: {feedbackItems.length}</span><button className="text-amber-200 underline" onClick={()=>{const blob=new Blob([JSON.stringify({notes:ownerNotes,feedback:feedbackItems},null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='celestial-owner-feedback.json';a.click();URL.revokeObjectURL(u);}}>Export JSON</button></div>
-          {feedbackItems.map(x=><div key={x.id} className="mt-2 rounded border border-purple-400/20 p-2 text-[10px]"><b className="text-amber-200">{x.page}{x.element?' · '+x.element:''}</b><p>{x.issue}</p>{x.change&&<p className="text-emerald-200">Requested: {x.change}</p>}<button className="text-red-300 underline" onClick={()=>setFeedbackItems(v=>v.filter(y=>y.id!==x.id))}>Delete</button></div>)}
-        </section>}
-        {ownerPanel==='tools' && <section className="fixed bottom-24 right-3 z-[200] w-[min(20rem,calc(100vw-1.5rem))] max-h-[70vh] overflow-y-auto rounded-2xl border border-amber-300/40 bg-slate-950/95 p-4 text-slate-100 shadow-2xl"><div className="flex justify-between"><b className="text-amber-300 text-xs">OWNER OVERRIDE CONTROLS</b><button aria-label="Close owner override controls" onClick={()=>setOwnerPanel('none')}>×</button></div><div className="mt-3 grid gap-2"><button className="secondary-action" onClick={()=>{window.history.pushState({ celestialRoute: true }, '', pathForPortalView('owner-preview'));setPortalStartView('owner-preview');setPortalInstanceKey(k=>k+1);setMode('portal');setOwnerPanel('none');setOwnerMenuOpen(false);window.scrollTo(0,0);}}>Return to Owner Workspace</button><button className="secondary-action" onClick={()=>{localStorage.removeItem('CL_GUEST_ONBOARDING_V1');sessionStorage.removeItem('CL_ONBOARDING_ACTIVE_SESSION');window.history.pushState({ celestialRoute: true }, '', pathForPortalView('guest'));setPortalStartView('guest');setPortalInstanceKey(k=>k+1);setMode('portal');setOwnerPanel('none');setOwnerMenuOpen(false);window.scrollTo(0,0);}}>Reset Onboarding &amp; Open Guest Environment</button><button className="secondary-action" onClick={()=>{window.history.pushState({ celestialRoute: true }, '', pathForPortalView('guest'));setPortalStartView('guest');setPortalInstanceKey(k=>k+1);setMode('portal');setOwnerPanel('none');setOwnerMenuOpen(false);window.scrollTo(0,0);}}>Open Guest Environment</button><button className="primary-action" onClick={()=>{localStorage.removeItem(OWNER_SESSION_KEY);setOwnerActive(false);setOwnerPanel('none');setOwnerMenuOpen(false);setPortalStartView('landing');setPortalInstanceKey(k=>k+1);setMode('portal');window.scrollTo(0,0);}}>End Owner Override Session</button></div><p className="mt-2 text-[10px] text-amber-100/70">Reset affects this browser's demo onboarding record only. Ending the session removes local Owner access on this browser.</p></section>}
+  return <div className="app-shell"><Header />
+    <main>
+      {page === 'home' && <><section className="hero"><div className="hero-glow" /><div className="hero-copy"><div className="eyebrow"><Sparkles size={13}/> AN EXPERIENCE BEYOND THE ORDINARY</div><h1>Enter the<br/><em>Celestial Lobby.</em></h1><p>A curated destination where imagination, discovery, and independent fragrance meet.</p><div className="hero-actions"><button className="button-gold" onClick={() => nav('shop')}>Explore PRIMA <ArrowRight size={16}/></button><button className="button-quiet" onClick={() => nav('discover')}>Discover the Lobby</button></div><div className="hero-footnote"><span>01 / 03</span><i /><span>THE NEW CELESTIAL EXPERIENCE</span></div></div><div className="hero-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="hero-star">✦</div><div className="hero-art-caption"><span>CELESTIAL</span><b>LOBBY</b><small>EST. IN POSSIBILITY</small></div></div></section>
+        <section className="intro-band"><div><span className="eyebrow">A NEW CHAPTER</span><h2>One destination.<br/><em>Many dimensions.</em></h2></div><p>CELESTIAL LOBBY brings its universe into one refined digital destination. Explore the world, discover the collection, and shop with a clear, considered experience.</p></section>
+        <section className="feature-grid"><button className="feature-card feature-large" onClick={() => nav('discover')}><span className="feature-index">01 / THE UNIVERSE</span><span className="feature-icon">✧</span><h3>Discover<br/>the Lobby</h3><span className="feature-link">Explore our world <ArrowRight size={15}/></span></button><button className="feature-card feature-shop" onClick={() => nav('shop')}><span className="feature-index">02 / THE COLLECTION</span><Bottle color="#c9b18c" small/><h3>PRIMA<br/>Haute Parfumerie</h3><span className="feature-link">Shop the collection <ArrowRight size={15}/></span></button><button className="feature-card feature-care" onClick={() => nav('help')}><span className="feature-index">03 / CUSTOMER CARE</span><span className="feature-icon">◇</span><h3>Service with<br/>clarity.</h3><span className="feature-link">Visit help centre <ArrowRight size={15}/></span></button></section>
+        <section className="manifesto"><span className="eyebrow">THE PRIMA PHILOSOPHY</span><p>“The Scent of Gods, Goddesses,<br/>and the Primordials.”</p><span>AN INDEPENDENT FRAGRANCE HOUSE</span></section></>}
 
-      </>}
-    </div>
-  );
-};
+      {page === 'discover' && <section className="content-page"><div className="eyebrow">ABOUT CELESTIAL LOBBY</div><h1>{pageTitle}</h1><p className="page-lead">A digital destination shaped by imagination, design, and discovery.</p><div className="discover-panel"><div className="discover-symbol">✦</div><div><span className="eyebrow">OUR PURPOSE</span><h2>A gathering place for ideas, stories, and experiences.</h2><p>CELESTIAL LOBBY is an independent creative universe. This new digital home brings its public-facing experiences together with a simpler way to explore and shop.</p></div></div><div className="three-values"><article><span>01</span><h3>Imagination</h3><p>Creative worlds and original concepts, developed with intention.</p></article><article><span>02</span><h3>Discovery</h3><p>A clear path through collections, stories, and new releases.</p></article><article><span>03</span><h3>Experience</h3><p>Thoughtful interfaces, transparent policies, and considered service.</p></article></div></section>}
 
-export default App;
+      {page === 'shop' && <section className="content-page"><div className="eyebrow">INDEPENDENT FRAGRANCE HOUSE</div><h1>{pageTitle}</h1><p className="page-lead">PRIMA · The Scent of Gods, Goddesses, and the Primordials.</p><div className="shop-toolbar"><label><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search fragrances or houses"/></label><span>5 SIGNATURES · 55 ML</span></div><div className="product-grid">{filtered.map((p, i) => <article className="product-card" key={p.id}><div className="product-visual"><span className="product-number">PRIMA / 0{i + 1}</span><Bottle color={p.color}/><span className="product-size">55 ML · EAU DE PARFUM</span></div><div className="product-info"><span className="product-house">{p.house}</span><h2>{p.name}</h2><p>{p.category}</p><div className="product-bottom"><strong>{money(450)}</strong><button onClick={() => add(p.id)}><Plus size={16}/> Add</button></div></div></article>)}</div>{filtered.length === 0 && <p className="empty-state">No fragrances match that search.</p>}<p className="shop-disclaimer">PRIMA fragrances are inspired by the character of well-known scent profiles. Brand names identify the referenced fragrance only; PRIMA is an independent house.</p></section>}
+
+      {page === 'cart' && <section className="content-page narrow-page"><div className="eyebrow">YOUR SELECTION</div><h1>{pageTitle}</h1>{count === 0 ? <div className="empty-cart"><ShoppingBag size={34}/><h2>Your bag is waiting.</h2><p>Explore the PRIMA collection and add a fragrance to begin.</p><button className="button-gold" onClick={() => nav('shop')}>Explore fragrances <ArrowRight size={16}/></button></div> : <><div className="cart-list">{products.filter(p => cart[p.id]).map(p => <div className="cart-row" key={p.id}><Bottle color={p.color} small/><div className="cart-item-copy"><b>{p.name}</b><span>{p.house} · 55 mL</span><strong>{money(450)}</strong></div><div className="quantity-control"><button onClick={() => setQty(p.id, cart[p.id] - 1)}><Minus size={14}/></button><b>{cart[p.id]}</b><button onClick={() => setQty(p.id, cart[p.id] + 1)}><Plus size={14}/></button></div><button className="remove-button" onClick={() => setQty(p.id, 0)}>Remove</button></div>)}</div><div className="summary-card"><div className="voucher-row"><input value={voucher} onChange={e => {setVoucher(e.target.value);setVoucherApplied(false);}} placeholder="Voucher code"/><button onClick={() => setVoucherApplied(voucher.trim().toUpperCase() === 'WELCOME10')}>{voucherApplied ? 'Applied' : 'Apply'}</button></div>{voucherApplied && <p className="success-line">WELCOME10 applied: 10% off (demo voucher).</p>}<div className="summary-line"><span>Subtotal</span><b>{money(subtotal)}</b></div>{discount > 0 && <div className="summary-line"><span>Discount</span><b>−{money(discount)}</b></div>}<div className="summary-line total-line"><span>Total before delivery</span><b>{money(total)}</b></div><p className="fine-print">Delivery fees, if applicable, will be shown before order submission.</p><button className="button-gold full-button" onClick={() => nav('checkout')}>Continue to checkout <ArrowRight size={16}/></button></div></>}</section>}
+
+      {page === 'checkout' && <section className="content-page narrow-page"><button className="back-link" onClick={() => nav('cart')}><ArrowLeft size={15}/> Back to bag</button><div className="eyebrow">GUEST CHECKOUT · NO CUSTOMER ACCOUNT REQUIRED</div><h1>{pageTitle}</h1><div className="checkout-layout"><div className="checkout-form"><section className="form-section"><h2>01. Delivery details</h2><label>Full name<input value={customer.name} onChange={e => setCustomer({...customer, name:e.target.value})} placeholder="Name of recipient"/></label><label>Email address<input type="email" value={customer.email} onChange={e => setCustomer({...customer, email:e.target.value})} placeholder="name@example.com"/></label><label>Mobile number<input value={customer.phone} onChange={e => setCustomer({...customer, phone:e.target.value})} placeholder="+63"/></label><label>Complete delivery address<textarea rows={3} value={customer.address} onChange={e => setCustomer({...customer, address:e.target.value})} placeholder="House number, street, barangay, city, province, postal code"/></label></section><section className="form-section"><h2>02. Payment preference</h2><p className="fine-print">Payment options are shown for interface preview. No payment is collected on this demo.</p>{['GCash','Bank Transfer','Google Pay (if supported)'].map(method => <label className="radio-option" key={method}><input type="radio" name="payment" checked={payment === method} onChange={() => setPayment(method)}/><span>{method}</span></label>)}</section><section className="form-section"><h2>03. Policies & consent</h2><p className="fine-print">Please review the policies before submitting your order.</p>{policyNames.map(name => <button className="policy-link" key={name} onClick={() => {setSelectedPolicy(name);nav('help');}}><FileText size={15}/>{name}<ChevronRight size={15}/></button>)}<label className="consent-option"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)}/><span>I have read and agree to the Terms & Conditions, Privacy Policy, Cancellation & Refund Policy, and Shipping & Delivery Policy.</span></label></section><button className="button-gold full-button" disabled={!accepted || !customer.name || !customer.email || !customer.phone || !customer.address || count === 0} onClick={submitOrder}>Submit demo order <ArrowRight size={16}/></button><p className="fine-print">Prototype only. This action creates a local preview state, not a real order or payment request.</p></div><aside className="checkout-summary"><h3>Order summary</h3>{products.filter(p => cart[p.id]).map(p => <div className="mini-order-row" key={p.id}><span>{p.name} × {cart[p.id]}</span><b>{money(450 * cart[p.id])}</b></div>)}<div className="summary-line"><span>Subtotal</span><b>{money(subtotal)}</b></div>{discount > 0 && <div className="summary-line"><span>Discount</span><b>−{money(discount)}</b></div>}<div className="summary-line total-line"><span>Total before delivery</span><b>{money(total)}</b></div><p className="fine-print">Delivery charge is not yet calculated.</p></aside></div></section>}
+
+      {page === 'order' && <section className="content-page narrow-page"><div className="order-success"><span><Check size={25}/></span><div className="eyebrow">DEMO ORDER CREATED</div><h1>{pageTitle}</h1><p>This is a local interface preview. No payment has been taken and no fulfilment request has been sent.</p><div className="order-number"><small>DEMO REFERENCE</small><b>{orderId}</b></div><div className="order-detail-card"><div><span>Customer</span><b>{customer.name}</b></div><div><span>Payment preference</span><b>{payment}</b></div><div><span>Order total before delivery</span><b>{money(total)}</b></div><div><span>Status</span><b className="pending-label">Awaiting real backend</b></div></div><button className="button-gold full-button" onClick={() => {setCart({});setAccepted(false);nav('home');}}>Return to CELESTIAL LOBBY</button></div></section>}
+
+      {page === 'help' && <section className="content-page"><div className="eyebrow">CUSTOMER CARE</div><h1>{pageTitle}</h1><p className="page-lead">Straightforward information about shopping, payments, delivery, and your rights.</p><div className="help-layout"><div className="policy-menu">{policyNames.map(name => <button className={selectedPolicy === name ? 'selected' : ''} key={name} onClick={() => setSelectedPolicy(name)}><FileText size={16}/>{name}<ChevronRight size={15}/></button>)}</div><article className="policy-content"><span className="eyebrow">POLICY PREVIEW · VERSION 1.0 DRAFT</span><h2>{selectedPolicy}</h2>{selectedPolicy === 'Terms & Conditions' ? <><h3>Using this website</h3><p>By using the website, visitors agree to use its services lawfully and provide accurate information when placing an order. Product availability, pricing, and order details are displayed before checkout.</p><h3>Order acceptance</h3><p>Submitting an order is a request to purchase. An order is not confirmed until the business verifies the order and payment through its designated process.</p><h3>Customer rights</h3><p>Nothing in these terms is intended to remove rights available under applicable Philippine consumer and internet transaction laws.</p></> : selectedPolicy === 'Privacy Policy' ? <><h3>Information collected</h3><p>In production, delivery and order processing may require a customer's name, contact details, delivery address, and order information.</p><h3>Purpose and protection</h3><p>Information should be used only for legitimate order fulfilment, customer support, legal compliance, and stated operational purposes, with appropriate security and retention controls.</p><h3>Your choices</h3><p>Customers should be given a clear way to raise privacy requests and concerns through the published contact channel.</p></> : selectedPolicy === 'Cancellation & Refund Policy' ? <><h3>Before order verification</h3><p>A customer may request cancellation while an order or submitted payment is still awaiting verification. The request should be promptly reviewed and the order status updated accurately.</p><h3>After verification</h3><p>Once an order is verified, cancellation is subject to its fulfilment stage, the circumstances, and applicable law. Statutory consumer rights remain unaffected.</p><h3>Refund handling</h3><p>Approved refunds should be initiated promptly through the original payment provider where possible. Actual posting time depends on the provider and financial institution.</p></> : <><h3>Delivery information</h3><p>Available delivery methods, fees, and estimated timelines should be presented before the customer submits an order. Estimates may depend on location and courier operations.</p><h3>Tracking</h3><p>In production, customers should be able to check an order using a reference number and receive status updates as the order progresses.</p><h3>Delivery concerns</h3><p>Customers should contact support promptly if an order is delayed, damaged, incomplete, or marked delivered but not received.</p></>}<p className="policy-draft-note">These are preliminary website policy summaries, not final legal documents. They require business details, operational review, and Philippine legal review before publication.</p></article></div></section>}
+
+      {page === 'admin' && <section className="content-page"><div className="eyebrow">PRIVATE OPERATIONS · CONCEPT PREVIEW</div><h1>{pageTitle}</h1><p className="page-lead">A proposed control centre for catalogue, orders, customer service, and site settings.</p><div className="admin-warning"><LockKeyhole size={18}/> This dashboard is a visual prototype only. It has no authentication or live customer data. Do not use it for real operations.</div><div className="admin-grid">{[{icon:<Package/>,name:'Orders',value:'0',detail:'No live orders connected'},{icon:<ShoppingBag/>,name:'Products',value:'5',detail:'PRIMA catalogue preview'},{icon:<FileText/>,name:'Policies',value:'4',detail:'Drafts require review'},{icon:<ShieldCheck/>,name:'Payments',value:'Offline',detail:'No gateway connected'}].map(item => <article className="admin-card" key={item.name}>{item.icon}<span>{item.name}</span><b>{item.value}</b><small>{item.detail}</small></article>)}</div><div className="admin-section"><h2>Catalogue overview</h2>{products.map(p => <div className="admin-product" key={p.id}><span>{p.name}</span><code>{p.id}</code><b>{money(450)}</b></div>)}</div><div className="admin-section"><h2>Production checklist</h2>{['Secure owner authentication and role permissions','Database and server-side order records','Payment gateway integration and webhook verification','Email receipts and transactional notifications','Courier and delivery status integration','Final legal review and published policy versions'].map(s => <p className="checklist-row" key={s}><span>○</span>{s}</p>)}</div></section>}
+    </main>
+    <footer className="site-footer"><div className="footer-main"><Brand/><p>A creative universe, thoughtfully brought together.</p><button onClick={() => nav('help')}>Customer care <ArrowRight size={14}/></button></div><div className="footer-bottom"><span>© 2027 CELESTIAL LOBBY</span><span>DESIGNED FOR DISCOVERY</span><button onClick={() => nav('admin')}>Owner preview</button></div></footer>
+    {notice && <div className="toast"><Check size={15}/>{notice}</div>}
+    {page !== 'checkout' && page !== 'order' && <button className="floating-help" onClick={() => nav('help')} aria-label="Help centre"><CircleHelp size={20}/></button>}
+  </div>;
+}
